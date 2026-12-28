@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gaadi Loading & Kanta Match</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card2: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --green: #16a34a;
+    --blue: #2563eb;
+    --red: #dc2626;
+    --amber: #d97706;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 85px; }
+
+  /* Header */
+  .top-bar { background: #1e293b; padding: 10px 12px; position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--border); }
+  .top-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .top-title h1 { font-size: 16px; font-weight: 700; }
+  .live-strip { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 6px; background: #0f172a; padding: 8px; border-radius: 8px; }
+  .stat-box { text-align: center; }
+  .stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .stat-val { font-size: 16px; font-weight: 800; color: #4ade80; }
+  .stat-val.warn { color: #fbbf24; }
+  .stat-val.err { color: #f87171; }
+
+  /* Containers */
+  .tab-content { display: none; padding: 10px; }
+  .tab-content.active { display: block; }
+
+  /* Meta Inputs */
+  .meta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .meta-row input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 13px; }
+
+  /* Grid Cards */
+  .section-hdr { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .item-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 12px; }
+  .item-card { background: var(--card); border: 2px solid transparent; border-radius: 10px; padding: 9px 6px; text-align: left; cursor: pointer; position: relative; transition: 0.1s; }
+  .item-card.selected { border-color: #38bdf8; background: #1e3a5f; }
+  .item-card .name { font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 4px; padding-right: 16px; line-height: 1.2; }
+  .item-card .wt { font-size: 13px; font-weight: 800; color: #4ade80; }
+  .item-card .bori { font-size: 10px; color: #cbd5e1; }
+  .item-card .info-btn { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,0.12); color: #cbd5e1; font-size: 10px; display: flex; align-items: center; justify-content: center; border: none; }
+  .item-card.add-new { border: 1px dashed var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--muted); font-size: 12px; }
+
+  /* Entry Box */
+  .entry-panel { background: #1e293b; border: 1px solid #38bdf8; border-radius: 12px; padding: 10px; margin-bottom: 12px; }
+  .entry-panel-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .entry-panel-hdr span { font-size: 13px; font-weight: 700; color: #38bdf8; }
+  .input-pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .input-grp label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+  .input-grp input { width: 100%; padding: 10px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: #fff; text-align: center; }
+  .quick-wts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+  .qbtn { background: var(--card2); color: #fff; border: none; padding: 8px 0; border-radius: 6px; font-size: 13px; font-weight: 700; }
+  .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; }
+  .btn-green { background: var(--green); }
+  .btn-blue { background: var(--blue); }
+  .btn-amber { background: var(--amber); }
+  .btn-red { background: var(--red); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; border-radius: 6px; }
+
+  /* Kanta Match Table */
+  .kanta-box { background: var(--card); padding: 12px; border-radius: 10px; margin-bottom: 12px; border: 1px solid var(--border); }
+  .kanta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--card); border-radius: 8px; overflow: hidden; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #0f172a; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .adj-controls { display: flex; align-items: center; gap: 4px; }
+  .adj-btn { width: 26px; height: 26px; border-radius: 5px; border: none; background: var(--card2); color: #fff; font-weight: 800; font-size: 15px; }
+
+  /* Bottom Nav */
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1e293b; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); z-index: 60; }
+  .nav-btn { background: none; border: none; color: var(--muted); padding: 12px 0; font-size: 12px; font-weight: 600; }
+  .nav-btn.active { color: #38bdf8; border-top: 2px solid #38bdf8; }
+
+  /* Modal */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--card); width: 100%; max-width: 380px; border-radius: 12px; padding: 14px; max-height: 80vh; overflow-y: auto; border: 1px solid var(--border); }
+  .modal h3 { font-size: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .log-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+
+  /* Print Slip Area */
+  #printArea { display: none; }
+  @media print {
+    body { background: #fff !important; color: #000 !important; padding: 0; }
+    .top-bar, .tab-content, .bottom-nav, .modal-bg { display: none !important; }
+    #printArea { display: block !important; padding: 18px; color: #000; font-family: Arial, sans-serif; }
+    #printArea table { background: #fff; color: #000; border: 1px solid #000; }
+    #printArea th, #printArea td { border: 1px solid #000; color: #000; padding: 6px 8px; }
+    #printArea th { background: #e5e7eb !important; -webkit-print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="top-title">
+    <h1>🚛 Gaadi Loading & Kanta Match</h1>
+    <button class="btn btn-red btn-sm" onclick="undoLast()">↩ Undo</button>
+  </div>
+  <div class="live-strip">
+    <div class="stat-box">
+      <div class="stat-lbl">Loaded Wazan</div>
+      <div class="stat-val" id="hdrLoaded">0 kg</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-lbl">Total Bori</div>
+      <div class="stat-val" style="color:#fff" id="hdrBori">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-lbl">Kanta Farak</div>
+      <div class="stat-val warn" id="hdrDiff">--</div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 1: 1-TAP LOADING -->
+<div id="tab-load" class="tab-content active">
+  <div class="meta-row">
+    <input type="text" id="metaParty" placeholder="Party Ka Naam" oninput="saveMeta()">
+    <input type="text" id="metaTruck" placeholder="Gaadi No. (e.g. CG10..)" oninput="saveMeta()">
+  </div>
+  <div class="meta-row">
+    <input type="date" id="metaDate" oninput="saveMeta()">
+    <input type="text" id="metaFirm" placeholder="Aapki Firm Ka Naam" oninput="saveMeta()">
+  </div>
+
+  <div class="section-hdr">
+    <span>ITEM PAR TAP KAREIN (1-TAP ENTRY)</span>
+    <span id="itemCountLbl">0 Items</span>
+  </div>
+
+  <div class="item-grid" id="itemGrid"></div>
+
+  <div class="entry-panel" id="entryPanel">
+    <div class="entry-panel-hdr">
+      <span id="selItemName">Item select karein ↑</span>
+      <small style="color:var(--muted)" id="selItemStats">0 kg | 0 Bori</small>
+    </div>
+    <div class="input-pair">
+      <div class="input-grp">
+        <label>Wazan (kg)</label>
+        <input type="number" step="0.01" id="inWeight" placeholder="0.0">
+      </div>
+      <div class="input-grp">
+        <label>Bori</label>
+        <input type="number" id="inBori" value="1">
+      </div>
+    </div>
+    <div class="quick-wts">
+      <button class="qbtn" onclick="setQuickWt(35)">+35</button>
+      <button class="qbtn" onclick="setQuickWt(40)">+40</button>
+      <button class="qbtn" onclick="setQuickWt(45)">+45</button>
+      <button class="qbtn" onclick="setQuickWt(50)">+50</button>
+    </div>
+    <button class="btn btn-green" onclick="addEntry()">⚡ SAVE ENTRY</button>
+  </div>
+</div>
+
+<!-- TAB 2: KANTA MATCH & PDF -->
+<div id="tab-match" class="tab-content">
+  <div class="kanta-box">
+    <div class="kanta-grid">
+      <div class="input-grp">
+        <label>Kanta Parchi Weight (kg)</label>
+        <input type="number" step="0.01" id="kantaWt" placeholder="e.g. 10010" oninput="saveKanta()">
+      </div>
+      <div class="input-grp">
+        <label>Apna Jod (Calculated)</label>
+        <input type="text" id="calcTotalDisp" readonly style="color:#38bdf8">
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:13px;">
+      <span>Adjusted Final: <strong id="adjTotalDisp" style="color:#4ade80">0 kg</strong></span>
+      <span>Farak: <strong id="diffDisp" style="color:#fbbf24">0 kg</strong></span>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <button class="btn btn-amber btn-sm" style="width:100%; padding:10px;" onclick="autoMatch()">⚡ Auto Match</button>
+      <button class="btn btn-blue btn-sm" style="width:100%; padding:10px;" onclick="resetAdjust()">↺ Reset Adj</button>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th>Bori</th>
+        <th>Raw kg</th>
+        <th>Final kg (Adjust)</th>
+      </tr>
+    </thead>
+    <tbody id="summaryTbody"></tbody>
+  </table>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
+    <button class="btn btn-green" onclick="sharePDF()">📄 PDF Slip / Print</button>
+    <button class="btn btn-blue" onclick="shareWhatsApp()">💬 WhatsApp Text</button>
+  </div>
+  <button class="btn btn-amber" style="margin-top:8px;" onclick="saveTripToHistory()">💾 Save Trip & Start New</button>
+</div>
+
+<!-- TAB 3: HISTORY & BACKUP -->
+<div id="tab-hist" class="tab-content">
+  <div class="kanta-box">
+    <h3 style="font-size:14px; margin-bottom:8px;">Backup & Restore (Offline Safe)</h3>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <button class="btn btn-blue btn-sm" style="width:100%; padding:10px;" onclick="exportBackup()">⬇ Backup JSON</button>
+      <button class="btn btn-green btn-sm" style="width:100%; padding:10px;" onclick="document.getElementById('restoreFile').click()">⬆ Restore JSON</button>
+    </div>
+    <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="importBackup(event)">
+  </div>
+
+  <div class="section-hdr"><span>SAVED TRIPS (HISTORY)</span></div>
+  <div id="historyList"></div>
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <button class="nav-btn active" onclick="switchTab('load', this)">📦 Loading</button>
+  <button class="nav-btn" onclick="switchTab('match', this)">⚖️ Kanta & PDF</button>
+  <button class="nav-btn" onclick="switchTab('hist', this)">🕘 History</button>
+</div>
+
+<!-- Modal: Item Detail Breakdown -->
+<div class="modal-bg" id="detailModal">
+  <div class="modal">
+    <h3><span id="modalTitle">Item Entries</span><button class="btn btn-red btn-sm" onclick="closeModal()">✕</button></h3>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- Printable PDF Slip -->
+<div id="printArea"></div>
+
+<script>
+const DEFAULT_ITEMS = [
+  "Kala Patti", "Rangin Dabba", "Heavy Plastic", "Peti Gatta", "Mixed Scrap",
+  "Kala Dabba", "PVC Pipe", "Loha Scrap", "HDPE Bag", "Aluminium",
+  "CP Wire", "Rubber", "Tin Can", "Nylon Rope", "Copper",
+  "Super Plastic", "Patti Gatta", "Empty Can", "Battery", "Brass",
+  "Paper Scrap", "Black Tub", "LDPE Film"
+];
+
+let state = JSON.parse(localStorage.getItem("gaadiAppV1") || "null") || {
+  items: DEFAULT_ITEMS,
+  entries: [], // {id, item, wt, bori, time}
+  adjust: {},  // {itemName: deltaKg}
+  kantaWt: "",
+  meta: { party: "", truck: "", date: new Date().toISOString().split("T")[0], firm: "" },
+  history: []
+};
+let selectedItem = state.items[0] || "";
+
+function persist() {
+  localStorage.setItem("gaadiAppV1", JSON.stringify(state));
+}
+
+function getTotals() {
+  let byItem = {};
+  let rawTotal = 0, boriTotal = 0;
+  state.items.forEach(name => byItem[name] = { wt: 0, bori: 0, adj: Number(state.adjust[name] || 0), logs: [] });
+  state.entries.forEach(e => {
+    if (!byItem[e.item]) byItem[e.item] = { wt: 0, bori: 0, adj: Number(state.adjust[e.item] || 0), logs: [] };
+    byItem[e.item].wt += Number(e.wt);
+    byItem[e.item].bori += Number(e.bori);
+    byItem[e.item].logs.push(e);
+    rawTotal += Number(e.wt);
+    boriTotal += Number(e.bori);
+  });
+  let adjTotal = 0;
+  Object.values(byItem).forEach(v => adjTotal += (v.wt + v.adj));
+  return { byItem, rawTotal, boriTotal, adjTotal };
+}
+
+function renderAll() {
+  document.getElementById("metaParty").value = state.meta.party || "";
+  document.getElementById("metaTruck").value = state.meta.truck || "";
+  document.getElementById("metaDate").value = state.meta.date || new Date().toISOString().split("T")[0];
+  document.getElementById("metaFirm").value = state.meta.firm || "";
+  document.getElementById("kantaWt").value = state.kantaWt || "";
+
+  const { byItem, rawTotal, boriTotal, adjTotal } = getTotals();
+  const kanta = parseFloat(state.kantaWt);
+  const diff = isNaN(kanta) ? null : +(kanta - adjTotal).toFixed(2);
+
+  document.getElementById("hdrLoaded").innerText = `${+adjTotal.toFixed(2)} kg`;
+  document.getElementById("hdrBori").innerText = boriTotal;
+  const hdrDiff = document.getElementById("hdrDiff");
+  if (diff === null) { hdrDiff.innerText = "--"; hdrDiff.className = "stat-val warn"; }
+  else if (Math.abs(diff) < 0.01) { hdrDiff.innerText = "0 ✅"; hdrDiff.className = "stat-val"; }
+  else { hdrDiff.innerText = (diff > 0 ? "+" : "") + diff + " kg"; hdrDiff.className = "stat-val err"; }
+
+  // Grid
+  const grid = document.getElementById("itemGrid");
+  grid.innerHTML = "";
+  state.items.forEach(name => {
+    const d = byItem[name] || { wt: 0, bori: 0, adj: 0 };
+    const card = document.createElement("div");
+    card.className = "item-card" + (selectedItem === name ? " selected" : "");
+    card.onclick = () => { selectedItem = name; renderAll(); document.getElementById("inWeight").focus(); };
+    card.innerHTML = `
+      <button class="info-btn" onclick="event.stopPropagation(); openItemDetail('${name.replace(/'/g, "\\'")}')">i</button>
+      <div class="name">${name}</div>
+      <div class="wt">${+(d.wt + d.adj).toFixed(1)} kg</div>
+      <div class="bori">${d.bori} Bori</div>
+    `;
+    grid.appendChild(card);
+  });
+  const addCard = document.createElement("div");
+  addCard.className = "item-card add-new";
+  addCard.onclick = addNewItem;
+  addCard.innerHTML = `<strong style="font-size:18px">+</strong><span>New Item</span>`;
+  grid.appendChild(addCard);
+  document.getElementById("itemCountLbl").innerText = `${state.items.length} Items`;
+
+  // Entry Panel
+  const sd = byItem[selectedItem] || { wt: 0, bori: 0, adj: 0 };
+  document.getElementById("selItemName").innerText = selectedItem ? `Adding to: ${selectedItem}` : "Item select karein ↑";
+  document.getElementById("selItemStats").innerText = `${+(sd.wt + sd.adj).toFixed(1)} kg | ${sd.bori} Bori`;
+
+  // Match Table
+  document.getElementById("calcTotalDisp").value = `${+rawTotal.toFixed(2)} kg`;
+  document.getElementById("adjTotalDisp").innerText = `${+adjTotal.toFixed(2)} kg`;
+  document.getElementById("diffDisp").innerText = diff === null ? "--" : (diff === 0 ? "0 kg (Matched ✅)" : `${diff > 0 ? "+" : ""}${diff} kg`);
+
+  const tbody = document.getElementById("summaryTbody");
+  tbody.innerHTML = "";
+  Object.keys(byItem).forEach(name => {
+    const v = byItem[name];
+    if (v.wt === 0 && v.bori === 0 && v.adj === 0) return;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><strong>${name}</strong></td>
+      <td>${v.bori}</td>
+      <td>${+v.wt.toFixed(2)}</td>
+      <td>
+        <div class="adj-controls">
+          <button class="adj-btn" onclick="manualAdj('${name.replace(/'/g, "\\'")}', -1)">-</button>
+          <span style="min-width:52px;text-align:center;font-weight:700;color:${v.adj!==0?'#fbbf24':'#4ade80'}">${+(v.wt + v.adj).toFixed(2)}</span>
+          <button class="adj-btn" onclick="manualAdj('${name.replace(/'/g, "\\'")}', 1)">+</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // History
+  const hList = document.getElementById("historyList");
+  hList.innerHTML = state.history.length ? "" : `<p style="color:var(--muted);font-size:13px;text-align:center;padding:16px;">Abhi koi purani trip saved nahi hai.</p>`;
+  state.history.slice().reverse().forEach((h, idx) => {
+    const div = document.createElement("div");
+    div.className = "kanta-box";
+    div.innerHTML = `
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+        <strong>${h.meta.party || "No Party"} (${h.meta.truck || "-"})</strong>
+        <span>${h.meta.date}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#4ade80;">
+        <span>Total: ${h.totalWt} kg | ${h.totalBori} Bori</span>
+        <button class="btn btn-red btn-sm" onclick="deleteHistory(${state.history.length - 1 - idx})">Delete</button>
+      </div>
+    `;
+    hList.appendChild(div);
+  });
+}
+
+function saveMeta() {
+  state.meta.party = document.getElementById("metaParty").value;
+  state.meta.truck = document.getElementById("metaTruck").value;
+  state.meta.date = document.getElementById("metaDate").value;
+  state.meta.firm = document.getElementById("metaFirm").value;
+  persist();
+}
+function saveKanta() {
+  state.kantaWt = document.getElementById("kantaWt").value;
+  persist();
+  renderAll();
+}
+function setQuickWt(val) {
+  document.getElementById("inWeight").value = val;
+}
+function addEntry() {
+  if (!selectedItem) return alert("Pehle koi item card select karein!");
+  const wt = parseFloat(document.getElementById("inWeight").value);
+  const bori = parseInt(document.getElementById("inBori").value) || 0;
+  if (isNaN(wt) || wt <= 0) return alert("Sahi wazan (kg) dalein!");
+  state.entries.push({
+    id: Date.now(),
+    item: selectedItem,
+    wt,
+    bori,
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  });
+  document.getElementById("inWeight").value = "";
+  document.getElementById("inBori").value = "1";
+  persist();
+  renderAll();
+}
+function undoLast() {
+  if (!state.entries.length) return alert("Hataane ke liye koi entry nahi hai.");
+  const last = state.entries.pop();
+  persist();
+  renderAll();
+  alert(`Removed: ${last.item} - ${last.wt} kg (${last.bori} Bori)`);
+}
+function addNewItem() {
+  const n = prompt("Naye item ka naam likhein:");
+  if (!n || !n.trim()) return;
+  const clean = n.trim();
+  if (!state.items.includes(clean)) {
+    state.items.push(clean);
+    selectedItem = clean;
+    persist();
+    renderAll();
+  }
+}
+function manualAdj(name, delta) {
+  state.adjust[name] = +(Number(state.adjust[name] || 0) + delta).toFixed(2);
+  persist();
+  renderAll();
+}
+function resetAdjust() {
+  state.adjust = {};
+  persist();
+  renderAll();
+}
+function autoMatch() {
+  const kanta = parseFloat(state.kantaWt);
+  if (isNaN(kanta)) return alert("Pehle Kanta Parchi Weight (kg) dalein!");
+  const { byItem, rawTotal } = getTotals();
+  const active = Object.keys(byItem).filter(k => byItem[k].wt > 0);
+  if (!active.length) return alert("Pehle kam se kam ek item load karein!");
+  const diff = +(kanta - rawTotal).toFixed(2);
+  const each = Math.floor((diff / active.length) * 100) / 100;
+  let rem = +(diff - each * active.length).toFixed(2);
+  state.adjust = {};
+  active.forEach((name, i) => {
+    state.adjust[name] = +(each + (i === 0 ? rem : 0)).toFixed(2);
+  });
+  persist();
+  renderAll();
+}
+
+function openItemDetail(name) {
+  const logs = state.entries.filter(e => e.item === name);
+  document.getElementById("modalTitle").innerText = `${name} (${logs.length} entries)`;
+  const body = document.getElementById("modalBody");
+  body.innerHTML = logs.length ? "" : "<p style='color:var(--muted)'>Koi entry nahi hai.</p>";
+  logs.forEach(l => {
+    const row = document.createElement("div");
+    row.className = "log-row";
+    row.innerHTML = `<span>${l.time} — <strong>${l.wt} kg</strong> (${l.bori} Bori)</span><button class="btn btn-red btn-sm" onclick="deleteEntry(${l.id}, '${name.replace(/'/g, "\\'")}')">Del</button>`;
+    body.appendChild(row);
+  });
+  document.getElementById("detailModal").classList.add("open");
+}
+function deleteEntry(id, name) {
+  state.entries = state.entries.filter(e => e.id !== id);
+  persist();
+  renderAll();
+  openItemDetail(name);
+}
+function closeModal() { document.getElementById("detailModal").classList.remove("open"); }
+
+function buildSlipHTML() {
+  const { byItem, boriTotal, adjTotal } = getTotals();
+  let rows = "", sn = 1;
+  Object.keys(byItem).forEach(name => {
+    const v = byItem[name];
+    if (v.wt === 0 && v.bori === 0 && v.adj === 0) return;
+    rows += `<tr><td>${sn++}</td><td>${name}</td><td style="text-align:center">${v.bori}</td><td style="text-align:right"><strong>${+(v.wt + v.adj).toFixed(2)} kg</strong></td></tr>`;
+  });
+  return `
+    <div style="text-align:center;margin-bottom:10px;">
+      <h2 style="margin:0;">${state.meta.firm || "LOADING SLIP / CHALLAN"}</h2>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:10px;border-bottom:1px solid #000;padding-bottom:6px;">
+      <div><strong>Party:</strong> ${state.meta.party || "-"}<br><strong>Gaadi No.:</strong> ${state.meta.truck || "-"}</div>
+      <div style="text-align:right;"><strong>Date:</strong> ${state.meta.date || "-"}</div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <thead><tr><th>S.No</th><th>Item Name</th><th style="text-align:center">Bori</th><th style="text-align:right">Final Wazan</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><th colspan="2" style="text-align:right">GRAND TOTAL</th><th style="text-align:center">${boriTotal}</th><th style="text-align:right">${+adjTotal.toFixed(2)} kg</th></tr></tfoot>
+    </table>
+    <p style="font-size:11px;margin-top:10px;">* Dharamkanta wazan se matched final slip.</p>
+  `;
+}
+
+function sharePDF() {
+  document.getElementById("printArea").innerHTML = buildSlipHTML();
+  window.print();
+}
+
+function shareWhatsApp() {
+  const { byItem, boriTotal, adjTotal } = getTotals();
+  let txt = `*${state.meta.firm || "LOADING SLIP"}*\nParty: ${state.meta.party || "-"}\nGaadi: ${state.meta.truck || "-"}\nDate: ${state.meta.date}\n------------------\n`;
+  let sn = 1;
+  Object.keys(byItem).forEach(name => {
+    const v = byItem[name];
+    if (v.wt === 0 && v.bori === 0 && v.adj === 0) return;
+    txt += `${sn++}. ${name}: ${v.bori} Bori | *${+(v.wt + v.adj).toFixed(2)} kg*\n`;
+  });
+  txt += `------------------\n*TOTAL: ${boriTotal} Bori | ${+adjTotal.toFixed(2)} kg*`;
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+}
+
+function saveTripToHistory() {
+  const { adjTotal, boriTotal } = getTotals();
+  if (adjTotal <= 0) return alert("Khali trip save nahi hogi.");
+  if (!confirm("Kya aap is trip ko History mein save karke nayi gaadi shuru karna chahte hain?")) return;
+  state.history.push({ meta: { ...state.meta }, entries: [...state.entries], adjust: { ...state.adjust }, totalWt: +adjTotal.toFixed(2), totalBori: boriTotal });
+  state.entries = [];
+  state.adjust = {};
+  state.kantaWt = "";
+  state.meta.party = "";
+  state.meta.truck = "";
+  persist();
+  renderAll();
+  alert("Trip saved! Nayi gaadi ke liye ready.");
+}
+function deleteHistory(idx) {
+  if (!confirm("Is trip ko delete karein?")) return;
+  state.history.splice(idx, 1);
+  persist();
+  renderAll();
+}
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `gaadi-loading-backup-${state.meta.date}.json`;
+  a.click();
+}
+function importBackup(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try { state = JSON.parse(r.result); persist(); renderAll(); alert("Backup restored!"); }
+    catch { alert("Invalid backup file!"); }
+  };
+  r.readAsText(f);
+}
+function switchTab(id, btn) {
+  document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + id).classList.add("active");
+  btn.classList.add("active");
+  renderAll();
+}
+
+renderAll();
+</script>
+</body>
+</html>
