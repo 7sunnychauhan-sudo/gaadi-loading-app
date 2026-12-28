@@ -33,6 +33,35 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Set Custom Truck Loading App Icon (Force Override)
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y librsvg2-bin
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cat << 'EOF' > icon.svg
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="108" fill="#0f172a"/>
+            <rect x="40" y="40" width="432" height="432" rx="88" fill="#16a34a"/>
+            <g fill="#ffffff">
+              <rect x="88" y="150" width="218" height="156" rx="18"/>
+              <path d="M316 192h74l44 56v58H316V192z"/>
+              <rect x="336" y="212" width="50" height="38" rx="6" fill="#16a34a"/>
+              <circle cx="158" cy="328" r="40" fill="#0f172a"/>
+              <circle cx="158" cy="328" r="19" fill="#ffffff"/>
+              <circle cx="370" cy="328" r="40" fill="#0f172a"/>
+              <circle cx="370" cy="328" r="19" fill="#ffffff"/>
+            </g>
+            <text x="197" y="252" font-family="Arial, sans-serif" font-size="68" font-weight="bold" fill="#0f172a" text-anchor="middle">10T</text>
+          </svg>
+          EOF
+          for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            DIR="android/app/src/main/res/mipmap-${pair%%:*}"
+            SIZE="${pair##*:}"
+            mkdir -p "$DIR"
+            rsvg-convert -w "$SIZE" -h "$SIZE" icon.svg -o "$DIR/ic_launcher.png"
+            rsvg-convert -w "$SIZE" -h "$SIZE" icon.svg -o "$DIR/ic_launcher_round.png"
+            rsvg-convert -w "$SIZE" -h "$SIZE" icon.svg -o "$DIR/ic_launcher_foreground.png"
+          done
+
       - name: Build Debug APK
         run: |
           cd android
