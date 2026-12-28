@@ -1,0 +1,6 @@
+{
+  "appId": "com.sunny.gaadiloading",
+  "appName": "Gaadi Loading",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
